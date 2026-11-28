@@ -1,0 +1,6 @@
+/target
+/projects
+/local
+*.log
+.DS_Store
+texsmith.toml
