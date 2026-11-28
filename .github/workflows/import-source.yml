@@ -8,25 +8,94 @@ jobs:
   import:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - name: Fetch source bundle
+      - name: Import source through Git Data API
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SRC_URL: https://aka.doubaocdn.com/s/6XltLNFhnn
         run: |
-          curl -fsSL "https://aka.doubaocdn.com/s/6XltLNFhnn" -o /tmp/src.tgz
-          mkdir -p /tmp/src
-          tar xzf /tmp/src.tgz -C /tmp/src
-      - name: Unpack into repository
-        run: |
-          SRC=$(find /tmp/src -mindepth 1 -maxdepth 1 -type d | head -1)
-          echo "source: $SRC"
-          rsync -a --exclude '.git' --exclude '.github' "$SRC/" ./
-      - name: Mark scripts executable
-        run: |
-          chmod +x scripts/install.sh
-          git update-index --chmod=+x scripts/install.sh
-      - name: Commit and push
-        run: |
-          git config user.name "TexMCP"
-          git config user.email "texmcp@users.noreply.github.com"
-          git add -A
-          git diff --cached --quiet || git commit -m "feat: import TexMCP v0.7 source (protocol, workbench, render, tools, docs, deploy)"
-          git push origin HEAD:main
+          python3 - <<'PY'
+          import base64, json, os, tarfile, traceback, urllib.request
+
+          API = "https://api.github.com/repos/simalth-wang/TexMCP"
+          TOKEN = os.environ["GH_TOKEN"]
+
+          def call(method, path, payload=None):
+              body = json.dumps(payload).encode() if payload is not None else None
+              req = urllib.request.Request(
+                  API + path,
+                  data=body,
+                  method=method,
+                  headers={
+                      "Authorization": "Bearer " + TOKEN,
+                      "Accept": "application/vnd.github+json",
+                      "Content-Type": "application/json",
+                      "User-Agent": "TexMCP-import",
+                  },
+              )
+              with urllib.request.urlopen(req, timeout=120) as resp:
+                  raw = resp.read()
+                  return json.loads(raw) if raw else {}
+
+          def report(err):
+              text = traceback.format_exc()
+              try:
+                  call("PUT", "/contents/import-error.txt", {
+                      "message": "chore: record import failure",
+                      "content": base64.b64encode(text.encode()).decode(),
+                      "branch": "main",
+                  })
+              except Exception:
+                  pass
+
+          try:
+              urllib.request.urlretrieve(os.environ["SRC_URL"], "/tmp/src.tgz")
+              with tarfile.open("/tmp/src.tgz") as tf:
+                  tf.extractall("/tmp/src")
+              top = [os.path.join("/tmp/src", d) for d in os.listdir("/tmp/src")]
+              src = [p for p in top if os.path.isdir(p)][0]
+
+              files = []
+              for root, dirs, names in os.walk(src):
+                  dirs[:] = [d for d in dirs if d != ".github"]
+                  for name in names:
+                      full = os.path.join(root, name)
+                      rel = os.path.relpath(full, src).replace(os.sep, "/")
+                      with open(full, "rb") as fh:
+                          files.append((rel, fh.read(), rel == "scripts/install.sh"))
+
+              ref = call("GET", "/git/ref/heads/main")
+              commit_sha = ref["object"]["sha"]
+              base_tree = call("GET", "/git/commits/" + commit_sha)["tree"]["sha"]
+
+              entries = []
+              for rel, data, exec_bit in files:
+                  blob = call("POST", "/git/blobs", {
+                      "content": base64.b64encode(data).decode(),
+                      "encoding": "base64",
+                  })["sha"]
+                  entries.append({
+                      "path": rel,
+                      "mode": "100755" if exec_bit else "100644",
+                      "type": "file",
+                      "sha": blob,
+                  })
+
+              tree = call("POST", "/git/trees", {"base_tree": base_tree, "tree": entries})["sha"]
+              author = {"name": "TexMCP", "email": "texmcp@users.noreply.github.com"}
+              new_commit = call("POST", "/git/commits", {
+                  "message": "feat: import TexMCP v0.7 source (protocol, workbench, render, tools, docs, deploy)",
+                  "tree": tree,
+                  "parents": [commit_sha],
+                  "author": author,
+                  "committer": author,
+              })["sha"]
+              call("PATCH", "/git/refs/heads/main", {"sha": new_commit})
+
+              call("PUT", "/topics", {
+                  "names": ["mcp", "rust", "texture", "pbr", "blender", "unity", "unreal-engine", "image-generation", "material", "windows"],
+              })
+              print("imported", len(files), "files into", new_commit)
+          except Exception as err:
+              report(err)
+              raise
+          PY
