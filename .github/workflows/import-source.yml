@@ -34,23 +34,12 @@ jobs:
               )
               print(method, path, flush=True)
               try:
-                  with urllib.request.urlopen(req, timeout=120) as resp:
+                  with urllib.request.urlopen(req, timeout=180) as resp:
                       raw = resp.read()
                       return json.loads(raw) if raw else {}
               except urllib.error.HTTPError as e:
-                  detail = e.read()[:1000].decode("utf-8", "replace")
+                  detail = e.read()[:1500].decode("utf-8", "replace")
                   raise RuntimeError(method + " " + path + " -> HTTP " + str(e.code) + ": " + detail)
-
-          def report(err):
-              text = traceback.format_exc()
-              try:
-                  call("PUT", "/contents/import-error.txt", {
-                      "message": "chore: record import failure",
-                      "content": base64.b64encode(text.encode()).decode(),
-                      "branch": "main",
-                  })
-              except Exception:
-                  pass
 
           try:
               urllib.request.urlretrieve(os.environ["SRC_URL"], "/tmp/src.tgz")
@@ -69,10 +58,8 @@ jobs:
                           files.append((rel, fh.read(), rel == "scripts/install.sh"))
               print("files:", len(files), flush=True)
 
-              ref = call("GET", "/git/ref/heads/main")
-              commit_sha = ref["object"]["sha"]
-              base_tree = call("GET", "/git/commits/" + commit_sha)["tree"]["sha"]
-              print("base", commit_sha, base_tree, flush=True)
+              commit_sha = call("GET", "/git/ref/heads/main")["object"]["sha"]
+              print("base commit:", commit_sha, flush=True)
 
               entries = []
               for rel, data, exec_bit in files:
@@ -88,7 +75,8 @@ jobs:
                   })
               print("blobs:", len(entries), flush=True)
 
-              tree = call("POST", "/git/trees", {"base_tree": base_tree, "tree": entries})["sha"]
+              tree = call("POST", "/git/trees", {"tree": entries})["sha"]
+              print("tree:", tree, flush=True)
               author = {"name": "TexMCP", "email": "texmcp@users.noreply.github.com"}
               new_commit = call("POST", "/git/commits", {
                   "message": "feat: import TexMCP v0.7 source (protocol, workbench, render, tools, docs, deploy)",
@@ -104,7 +92,14 @@ jobs:
                   "names": ["mcp", "rust", "texture", "pbr", "blender", "unity", "unreal-engine", "image-generation", "material", "windows"],
               })
               print("imported", len(files), "files into", new_commit)
-          except Exception as err:
-              report(err)
+          except Exception:
+              try:
+                  call("PUT", "/contents/import-error.txt", {
+                      "message": "chore: record import failure",
+                      "content": base64.b64encode(traceback.format_exc().encode()).decode(),
+                      "branch": "main",
+                  })
+              except Exception:
+                  pass
               raise
           PY
