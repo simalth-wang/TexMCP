@@ -1,0 +1,41 @@
+# TexMCP 配置示例
+#
+# 用法：复制为 `texmcp.toml`（放在工作目录或 ~/.config/texmcp/），
+# 或用 `--config` 指定。密钥推荐走环境变量，不要把 sk- 写进版本库。
+#
+# 校验：`texmcp --print-config` 输出脱敏后的生效配置。
+
+# ---------- 生图后端（用户自带，OpenAI 协议兼容）----------
+[provider]
+kind = "openai_compatible"          # 当前唯一实现
+base_url = "https://api.openai.com/v1"
+api_key_env = "TEXMCP_API_KEY" # 优先读这个环境变量
+# api_key = "sk-..."                # 本地调试兜底，会被 --print-config 打码
+default_model = "gpt-image-1"
+timeout_secs = 120                  # 生图通常 30-120s
+
+# 模型别名：AI 只记 alias，真实模型名藏在这里；网关改写模型名时也只需改这一处。
+[[models]]
+alias = "hq"
+model = "gpt-image-1"
+note = "支持多图与透明底，材质细节更好"
+
+[[models]]
+alias = "fast"
+model = "dall-e-3"
+note = "快且便宜，尺寸为固定枚举，n>1 支持有限"
+
+# ---------- 默认规格 ----------
+[defaults]
+resolution = 1024                   # 必须是 2 的幂
+maps = ["base_color", "normal", "roughness"]
+output_dir = "./output"
+format = "png"
+
+[limits]
+max_images = 4                      # 单次生成上限
+max_resolution = 4096
+
+# ---------- 项目工作台 ----------
+[project]
+root = "./projects"                 # 每个材质项目一个子目录
