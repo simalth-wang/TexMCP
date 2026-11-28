@@ -40,7 +40,7 @@ projects/<id>/
 
 ```bash
 git clone https://github.com/simalth-wang/TexMCP.git && cd TexMCP
-./scripts/install.sh
+bash scripts/install.sh
 ```
 
 脚本会构建 release、装到 `~/.local/bin/texmcp`、生成 `~/.config/texmcp/texmcp.toml`（权限 600），并打印客户端配置。
@@ -48,9 +48,9 @@ git clone https://github.com/simalth-wang/TexMCP.git && cd TexMCP
 常用参数：
 
 ```bash
-./scripts/install.sh --prefix /usr/local/bin
-./scripts/install.sh --api-base https://你的网关/v1 --model 你的模型名
-./scripts/install.sh --key-env MY_IMAGE_KEY --no-config
+bash scripts/install.sh --prefix /usr/local/bin
+bash scripts/install.sh --api-base https://你的网关/v1 --model 你的模型名
+bash scripts/install.sh --key-env MY_IMAGE_KEY --no-config
 ```
 
 ### Windows
@@ -85,7 +85,7 @@ cargo clippy --all-targets # 零告警
 }
 ```
 
-Windows 把 `command` 换成 `C:\\Users\\you\\AppData\\Local\\TexMCP\\bin\\texmcp.exe`。
+Windows 把 `command` 换成 `C:\Users\you\AppData\Local\TexMCP\bin\texmcp.exe`。
 
 Claude Code 一条命令：
 
