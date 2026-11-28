@@ -1,0 +1,29 @@
+[package]
+name = "texmcp"
+version = "0.7.0"
+edition = "2021"
+rust-version = "1.75"
+description = "TexMCP — a local Model Context Protocol server for professional PBR texture authoring on top of any OpenAI-compatible image API"
+license = "MIT"
+
+[[bin]]
+name = "texmcp"
+path = "src/main.rs"
+
+[dependencies]
+# 协议层
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# 配置层
+toml = "0.8"
+# 视觉能力：缩略图与像素级验收（inspect / preview 需要，其余技能复用）
+image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
+# image content block 的 data 字段
+base64 = "0.22"
+resvg = { version = "0.45", default-features = false }
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+panic = "abort"
+strip = "symbols"
